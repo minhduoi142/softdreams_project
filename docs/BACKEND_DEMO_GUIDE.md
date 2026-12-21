@@ -34,7 +34,7 @@ Trong thực tế tích hợp cổng thanh toán qua Webhook:
 ```mermaid
 flowchart LR
     GW["Payment Gateway<br/>(SePay / PayOS)"] -->|"POST /api/v1/webhooks/{provider}<br/>HMAC-SHA256 + Timestamp"| SEC["WebhookSecurityService<br/>(Verify ±300s & HMAC)"]
-    SEC -->|"Hợp lệ"| IDEMP["WebhookIdempotencyService<br/>Lớp 1: Redis SETNX (TTL 24h)"]
+    SEC -->|"Hợp lệ"| IDEMP["WebhookIdempotencyService<br/>Lớp 1: Redis SETNX (TTL 24h + Jitter)"]
     IDEMP -->|"Chưa tồn tại"| DB_EVT[("MySQL: webhook_events<br/>Lớp 2: UNIQUE(provider, event_id)<br/>status = PENDING")]
     IDEMP -->|"Trùng"| ACK_DUP["202 DUPLICATE_IGNORED"]
     DB_EVT -->|"Enqueue"| JR["JobRunr Background Worker<br/>(4 workers, max 5 retries)"]
@@ -137,7 +137,8 @@ Mọi API đều trả về envelope chuẩn `ApiResponse<T>` gồm `{ status, m
 
 ### Bài toán 2: Chống trùng lặp 3 tầng (Multi-Layer Idempotency)
 1. **Lớp 1 — Fast Gate Redis (`WebhookIdempotencyServiceImpl`):**
-   - Dùng `SETNX` (`setIfAbsent`) key `webhook:idemp:{PROVIDER}:{eventId}` với TTL **24 giờ**.
+   - Dùng `SETNX` (`setIfAbsent`) key `webhook:idemp:{PROVIDER}:{eventId}` với TTL **24 giờ + Random Jitter (`0..3600s`)**.
+   - Random Jitter chỉ cộng thêm vào TTL gốc (`24h` → `24h..25h`) để giữ nguyên SLA tối thiểu 24 giờ, đồng thời rải đều thời điểm hết hạn key giúp chống **Cache Avalanche (tuyết lở)** khi có đột biến lưu lượng webhook.
    - Request trùng bị chặn ở bộ nhớ với độ phức tạp $O(1)$ và trả `202 DUPLICATE_IGNORED` mà không chạm MySQL.
    - **Fault Tolerance:** Nếu Redis tạm gián đoạn (`DataAccessException`), hệ thống log warning và **fail-open** nhường Lớp 2 MySQL xử lý thay vì làm sập cổng nhận tiền. Nếu bước `INSERT` DB lỗi kỹ thuật sau khi chiếm lock Redis, hệ thống gọi `releaseLock(...)` để đối tác có thể retry lại.
 2. **Lớp 2 — Chốt chặn DB Ingestion (`WebhookIngestionServiceImpl`):**

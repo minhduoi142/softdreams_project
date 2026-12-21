@@ -51,6 +51,7 @@ app:
   webhook:
     timestamp-tolerance-seconds: 300
     idempotency-ttl-hours: 24
+    idempotency-jitter-seconds: 3600
     providers:
       sepay:
         secret-key: ${SEPAY_WEBHOOK_SECRET:sepay-dev-secret-key-change-me}

@@ -12,7 +12,8 @@ import java.util.Map;
 /**
  * Ánh xạ cấu hình từ application.yml (prefix: app.webhook):
  * - timestampToleranceSeconds: ngưỡng lệch thời gian tối đa (mặc định 300s) để chống Replay Attack.
- * - idempotencyTtlHours: thời gian sống của khóa trùng lặp trên Redis (mặc định 24h).
+ * - idempotencyTtlHours: thời gian sống tối thiểu của khóa trùng lặp trên Redis (mặc định 24h).
+ * - idempotencyJitterSeconds: random jitter cộng thêm vào TTL để chống Cache Avalanche (mặc định 3600s).
  * - providers: secretKey riêng của từng cổng thanh toán (sepay, payos).
  */
 @Getter
@@ -24,6 +25,8 @@ public class WebhookProperties {
     private long timestampToleranceSeconds = 300L;
 
     private long idempotencyTtlHours = 24L;
+
+    private long idempotencyJitterSeconds = 3600L;
 
     private Map<String, ProviderProperties> providers = new HashMap<>();
 

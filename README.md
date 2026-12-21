@@ -53,7 +53,7 @@ sequenceDiagram
         SEC-->>P: 401 Unauthorized (ApiResponse)
     end
 
-    SEC->>RED: SETNX webhook:idemp:{provider}:{eventId} (TTL 24h)
+    SEC->>RED: SETNX webhook:idemp:{provider}:{eventId} (TTL 24h + Jitter)
     alt Key already exists in Redis
         RED-->>P: 202 Accepted (DUPLICATE_IGNORED, duplicate=true)
     else New key in Redis
